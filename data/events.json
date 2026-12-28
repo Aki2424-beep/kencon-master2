@@ -1,0 +1,427 @@
+{
+  "meta": {
+    "title": "イベントカード定義",
+    "source": "イベントカード集241108.xlsx",
+    "version": "1.0.0",
+    "deckTotal": 36,
+    "note": "業務段階/分野のidはrules.jsonと共通。source=効果の対象領域(HAND=手札/FIELD=自分の場の未完了カード)。完了済み業務段階のカードはFIELD対象から除外され保護される。copies=0はデッキ不採用(元Excelで枚数『-』の重複カード)。",
+    "activationFlow": "全員のターンが1巡した最後に1枚公開して発動→全員に手番順で適用→発動後はイベント捨て札へ。これを勝者が出るまで繰り返す。DISCARD系は『場でプレイ済みかつ業務段階が未完了』のカードが対象で、完了レーンは保護。"
+  },
+  "effectTypes": [
+    {
+      "type": "PLAY_ONE_OF",
+      "desc": "指定stagesのカードを手札から1枚プレイできる(任意)。プレイ後に完了判定。",
+      "params": [
+        "source=HAND",
+        "stages[]",
+        "optional"
+      ]
+    },
+    {
+      "type": "PLAY_ANY",
+      "desc": "好きな業務段階カードを手札から1枚プレイできる(任意)。",
+      "params": [
+        "source=HAND",
+        "optional"
+      ]
+    },
+    {
+      "type": "DISCARD_ONE_OF",
+      "desc": "対象=指定stagesのうち未完了レーンの場札(fields指定があれば分野も一致)。候補0→スキップ / 1枚→自動で捨て / 複数→プレイヤーが1枚選んで捨て。完了レーンは対象外。",
+      "params": [
+        "source=FIELD",
+        "stages[]",
+        "fields[]?",
+        "optional=false"
+      ],
+      "resolution": "例)台風接近: 調査完了・維持管理未完了なら維持管理を自動で1枚。両方未完了ならどちらか選択。両方完了ならスキップ。"
+    },
+    {
+      "type": "DISCARD_ALL_OF",
+      "desc": "対象stagesの未完了レーンの場札を全て捨てる(強制)。完了レーンは保護。",
+      "params": [
+        "source=FIELD",
+        "stages[]"
+      ]
+    },
+    {
+      "type": "PASS_HAND",
+      "desc": "全員が手札をdirection方向の隣へ同時に渡す。",
+      "params": [
+        "direction"
+      ]
+    },
+    {
+      "type": "EXTRA_EVENTS_NEXT_TURN",
+      "desc": "次のイベントフェーズで公開・処理するイベントを追加でcount枚にする(このカード自身のターンではなく次回に発動)。",
+      "params": [
+        "count"
+      ]
+    },
+    {
+      "type": "DRAW_LOOK_KEEP",
+      "desc": "山札からdraw枚見て、keep枚を手札に加え、残りをrestToへ戻す。",
+      "params": [
+        "draw",
+        "keep",
+        "restTo"
+      ]
+    },
+    {
+      "type": "STEAL_HAND_RANDOM",
+      "desc": "手番順に、direction隣のプレイヤーの手札から見ずにcount枚引いて自分の手札に加える。",
+      "params": [
+        "direction",
+        "count"
+      ]
+    },
+    {
+      "type": "STEAL_FIELD_CARD",
+      "desc": "手番順に、direction隣のプレイヤーの場(未完了)の業務段階カードをcount枚選び自分の手札に加える。完了済みは対象外。",
+      "params": [
+        "direction",
+        "from",
+        "to",
+        "count"
+      ]
+    }
+  ],
+  "enums": {
+    "source": [
+      "HAND",
+      "FIELD"
+    ],
+    "target": [
+      "ALL",
+      "SELF",
+      "OPPONENTS",
+      "GAME"
+    ],
+    "direction": [
+      "LEFT",
+      "RIGHT"
+    ],
+    "restTo": [
+      "DECK_BOTTOM",
+      "DECK_TOP",
+      "DISCARD"
+    ]
+  },
+  "cards": [
+    {
+      "id": "ev_survey_survey_license",
+      "name": "測量士取得",
+      "category": "survey",
+      "flavor": "測量士試験に合格しスキルアップ！",
+      "copies": 2,
+      "effect": {
+        "type": "PLAY_ONE_OF",
+        "source": "HAND",
+        "stages": [
+          "survey"
+        ],
+        "target": "ALL",
+        "optional": true
+      }
+    },
+    {
+      "id": "ev_typhoon",
+      "name": "台風接近",
+      "category": "survey",
+      "flavor": "台風接近により業務の進捗が遅れそう。",
+      "copies": 2,
+      "effect": {
+        "type": "DISCARD_ONE_OF",
+        "source": "FIELD",
+        "stages": [
+          "survey",
+          "maintenance"
+        ],
+        "target": "ALL",
+        "optional": false
+      }
+    },
+    {
+      "id": "ev_drone_survey",
+      "name": "ドローン調査",
+      "category": "survey",
+      "flavor": "ドローン調査により業務効率UP！",
+      "copies": 2,
+      "effect": {
+        "type": "PLAY_ONE_OF",
+        "source": "HAND",
+        "stages": [
+          "survey"
+        ],
+        "target": "ALL",
+        "optional": true
+      }
+    },
+    {
+      "id": "ev_3d_printer",
+      "name": "3Dプリンター",
+      "category": "survey",
+      "flavor": "3Dプリンターを会社に導入！",
+      "copies": 2,
+      "effect": {
+        "type": "PLAY_ONE_OF",
+        "source": "HAND",
+        "stages": [
+          "survey"
+        ],
+        "target": "ALL",
+        "optional": true
+      }
+    },
+    {
+      "id": "ev_design_change",
+      "name": "設計条件変更",
+      "category": "design",
+      "flavor": "設計条件が変更になってしまった。",
+      "copies": 2,
+      "effect": {
+        "type": "DISCARD_ONE_OF",
+        "source": "FIELD",
+        "stages": [
+          "design"
+        ],
+        "target": "ALL",
+        "optional": false
+      }
+    },
+    {
+      "id": "ev_briefing",
+      "name": "地元説明会",
+      "category": "design",
+      "flavor": "地元説明会により地域住民の理解を得た！",
+      "copies": 2,
+      "effect": {
+        "type": "PLAY_ONE_OF",
+        "source": "HAND",
+        "stages": [
+          "plan",
+          "design"
+        ],
+        "target": "ALL",
+        "optional": true
+      }
+    },
+    {
+      "id": "ev_bim_cim",
+      "name": "BIM/CIM",
+      "category": "design",
+      "flavor": "BIM/CIM導入により3次元設計を推進！",
+      "copies": 2,
+      "effect": {
+        "type": "PLAY_ONE_OF",
+        "source": "HAND",
+        "stages": [
+          "design"
+        ],
+        "target": "ALL",
+        "optional": true
+      }
+    },
+    {
+      "id": "ev_briefing_dup",
+      "name": "地元説明会（計画・重複）",
+      "category": "plan",
+      "flavor": "地元説明会により地域住民の理解を得た！",
+      "copies": 0,
+      "effect": {
+        "type": "PLAY_ONE_OF",
+        "source": "HAND",
+        "stages": [
+          "plan",
+          "design"
+        ],
+        "target": "ALL",
+        "optional": true
+      }
+    },
+    {
+      "id": "ev_estimate_change",
+      "name": "推計条件変更",
+      "category": "plan",
+      "flavor": "推計条件が変更になってしまった。",
+      "copies": 2,
+      "effect": {
+        "type": "DISCARD_ONE_OF",
+        "source": "FIELD",
+        "stages": [
+          "plan"
+        ],
+        "target": "ALL",
+        "optional": false
+      }
+    },
+    {
+      "id": "ev_typhoon_dup",
+      "name": "台風接近（維持管理・重複）",
+      "category": "maintenance",
+      "flavor": "台風接近により業務の進捗が遅れそう。",
+      "copies": 0,
+      "effect": {
+        "type": "DISCARD_ONE_OF",
+        "source": "FIELD",
+        "stages": [
+          "survey",
+          "maintenance"
+        ],
+        "target": "ALL",
+        "optional": false
+      }
+    },
+    {
+      "id": "ev_road_collapse",
+      "name": "道路陥没",
+      "category": "maintenance",
+      "flavor": "道路が陥没し被害が出た。",
+      "copies": 2,
+      "effect": {
+        "type": "DISCARD_ONE_OF",
+        "source": "FIELD",
+        "stages": [
+          "maintenance"
+        ],
+        "fields": [
+          "road",
+          "water"
+        ],
+        "target": "ALL",
+        "optional": false
+      }
+    },
+    {
+      "id": "ev_storm_surge",
+      "name": "高潮",
+      "category": "maintenance",
+      "flavor": "高潮により被害が出た。",
+      "copies": 2,
+      "effect": {
+        "type": "DISCARD_ONE_OF",
+        "source": "FIELD",
+        "stages": [
+          "maintenance"
+        ],
+        "fields": [
+          "river",
+          "port"
+        ],
+        "target": "ALL",
+        "optional": false
+      }
+    },
+    {
+      "id": "ev_mega_quake",
+      "name": "巨大地震",
+      "category": "maintenance",
+      "flavor": "巨大地震により甚大な災害が発生。",
+      "copies": 2,
+      "effect": {
+        "type": "DISCARD_ALL_OF",
+        "source": "FIELD",
+        "stages": [
+          "maintenance"
+        ],
+        "target": "ALL",
+        "optional": false
+      }
+    },
+    {
+      "id": "ev_personnel_change",
+      "name": "人事異動",
+      "category": "special",
+      "flavor": "人事異動により業務を引き継ぐことに。",
+      "copies": 2,
+      "effect": {
+        "type": "PASS_HAND",
+        "direction": "RIGHT",
+        "target": "ALL"
+      }
+    },
+    {
+      "id": "ev_pe_license",
+      "name": "技術士取得",
+      "category": "special",
+      "flavor": "技術士試験に合格しスキルアップ！",
+      "copies": 2,
+      "effect": {
+        "type": "PLAY_ANY",
+        "source": "HAND",
+        "target": "ALL",
+        "optional": true
+      }
+    },
+    {
+      "id": "ev_budget_up",
+      "name": "省庁予算UP",
+      "category": "special",
+      "flavor": "省庁予算が増え受注業務が増えそうだ。",
+      "copies": 2,
+      "effect": {
+        "type": "EXTRA_EVENTS_NEXT_TURN",
+        "count": 2,
+        "target": "GAME"
+      }
+    },
+    {
+      "id": "ev_rookie_awaken",
+      "name": "新入社員覚醒",
+      "category": "special",
+      "flavor": "新入社員が覚醒し大活躍！",
+      "copies": 2,
+      "effect": {
+        "type": "DRAW_LOOK_KEEP",
+        "draw": 2,
+        "keep": 1,
+        "restTo": "DECK_BOTTOM",
+        "target": "ALL"
+      }
+    },
+    {
+      "id": "ev_jv",
+      "name": "共同企業体（JV）",
+      "category": "special",
+      "flavor": "大型プロジェクトに臨むためJVを結成。",
+      "copies": 2,
+      "effect": {
+        "type": "STEAL_HAND_RANDOM",
+        "direction": "RIGHT",
+        "count": 1,
+        "target": "ALL"
+      }
+    },
+    {
+      "id": "ev_personnel_exchange",
+      "name": "人事交流",
+      "category": "special",
+      "flavor": "人事交流で新たな経験を積む。",
+      "copies": 2,
+      "effect": {
+        "type": "STEAL_FIELD_CARD",
+        "direction": "RIGHT",
+        "from": "FIELD",
+        "to": "HAND",
+        "count": 1,
+        "target": "ALL"
+      }
+    },
+    {
+      "id": "ev_ai_image",
+      "name": "AI画像解析",
+      "category": "special",
+      "flavor": "AI画像解析で点検業務がスムーズに！",
+      "copies": 2,
+      "effect": {
+        "type": "PLAY_ONE_OF",
+        "source": "HAND",
+        "stages": [
+          "maintenance"
+        ],
+        "target": "ALL",
+        "optional": true
+      }
+    }
+  ]
+}

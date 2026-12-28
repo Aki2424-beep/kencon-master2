@@ -1,0 +1,11 @@
+// src + data + assets を 1 つの HTML にまとめる（オフラインで動く）:  npm run build
+import * as esbuild from 'esbuild'; import fs from 'node:fs'; import zlib from 'node:zlib'; import path from 'node:path';
+const R = path.resolve(import.meta.dirname, '..'), rd = f => fs.readFileSync(path.join(R, f)), b64 = b => b.toString('base64'), out = process.argv[2] || 'dist/index.html', entry = process.argv[3] || 'src/main.js';
+const js = (await esbuild.build({ entryPoints: [path.join(R, entry)], bundle: true, minify: true, format: 'iife', target: 'es2021', write: false, charset: 'utf8', legalComments: 'none', loader: { '.json': 'json' } })).outputFiles[0].text;
+const man = rd('assets/world.json').toString(), layout = rd('assets/layout.json').toString(), gz = b => zlib.gzipSync(b, { level: 9 });
+const blobs = { bin: gz(rd('assets/world.bin')), man: gz(Buffer.from(man)), layout: gz(Buffer.from(layout)), albedo: rd('assets/web/albedo.webp'), normal: rd('assets/web/normal.webp'), ground: rd('assets/web/ground.webp') };
+if (fs.existsSync(path.join(R, 'assets/web/cards.json'))) blobs.cards = gz(rd('assets/web/cards.json')); for (const f of fs.existsSync(path.join(R, 'assets/web/pics')) ? fs.readdirSync(path.join(R, 'assets/web/pics')) : []) blobs['pic_' + f.replace(/\.\w+$/, '')] = rd('assets/web/pics/' + f);
+const css = fs.existsSync(path.join(R, 'src/style.css')) ? rd('src/style.css').toString() : '', fonts = fs.existsSync(path.join(R, 'assets/web/fonts.css')) ? rd('assets/web/fonts.css').toString() : '';
+let html = rd(entry.includes('dev') ? 'src/dev.html' : 'src/index.html').toString(); const esc = s => s.replace(/<\/script/gi, '<\\/script'); const put = (k, v) => { html = html.split(k).join(v); };
+put('/*CSS*/', fonts + css); put('<!--BLOBS-->', Object.entries(blobs).map(([k, v]) => `<script type="text/plain" id="b-${k}">${b64(v)}</script>`).join('\n')); put('/*JS*/', esc(js)); if (fs.existsSync(path.join(R, 'LICENSES.txt'))) put('<!--LICENSES-->', '<!--\n' + rd('LICENSES.txt').toString().replace(/--/g, '- -') + '\n-->');
+fs.mkdirSync(path.dirname(path.join(R, out)), { recursive: true }); fs.writeFileSync(path.join(R, out), html); console.log(out, (html.length / 1e6).toFixed(2) + ' MB', 'js', (js.length / 1e3 | 0) + 'KB', Object.fromEntries(Object.entries(blobs).map(([k, v]) => [k, (v.length / 1e3 | 0) + 'KB'])));

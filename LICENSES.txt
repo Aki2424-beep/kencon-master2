@@ -1,0 +1,4 @@
+three.js 0.180.0 — MIT License, Copyright (c) 2010-2025 three.js authors
+fflate 0.8.2 — MIT License, Copyright (c) 2023 Arjun Barrett
+Dela Gothic One — SIL Open Font License 1.1, Copyright 2020 The Dela Gothic Project Authors
+Zen Kaku Gothic New — SIL Open Font License 1.1, Copyright 2021 The Zen Kaku Gothic New Project Authors

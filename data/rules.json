@@ -1,0 +1,238 @@
+{
+  "$schema": "kencon-master/rules.schema",
+  "meta": {
+    "title": "目指せ！建コンマスター！",
+    "subtitle": "建設コンサルタントの世界",
+    "author": "建設コンサルタンツ協会中国支部 若手の会",
+    "sourceRulebook": "ルールブック v1.0",
+    "rulesVersion": "1.0.0",
+    "note": "R-1〜R-7 全て確定（decisions 参照）。イベントは全員1巡ごとに1枚公開・発動→イベント捨て札の繰り返し。DISCARD系は場の未完了レーンが対象で候補0=スキップ/1=自動/複数=選択。イベントデータは events.json、要件は requirements.md 参照。"
+  },
+
+  "players": {
+    "min": 2,
+    "max": 4,
+    "types": ["HUMAN", "CPU"],
+    "cpuDifficulties": ["easy", "normal"]
+  },
+
+  "definitions": {
+    "fields": [
+      { "id": "road",  "name": "道路",   "color": "#1E63C8" },
+      { "id": "river", "name": "河川",   "color": "#2E9E4F" },
+      { "id": "port",  "name": "港湾",   "color": "#7B2FA0" },
+      { "id": "water", "name": "上下水道", "color": "#E58A00" }
+    ],
+    "stages": [
+      { "id": "survey",      "name": "調査",   "order": 1, "color": "#1E63C8" },
+      { "id": "plan",        "name": "計画",   "order": 2, "color": "#2E9E4F" },
+      { "id": "design",      "name": "設計",   "order": 3, "color": "#7B2FA0" },
+      { "id": "maintenance", "name": "維持管理", "order": 4, "color": "#E58A00" }
+    ]
+  },
+
+  "cards": {
+    "specialtyCards": {
+      "description": "得意分野カード。プレイヤーの得意分野を表す。各プレイヤー1枚保持。山札には含めない（R-4）。",
+      "oneOfFields": true,
+      "inDeck": false
+    },
+    "workStageCards": {
+      "description": "業務段階カード。分野4種 × 業務段階4種 = 16種、各6枚 = 合計96枚。",
+      "copiesPerCombination": 6,
+      "totalCount": 96,
+      "attributes": ["field", "stage"],
+      "generation": {
+        "rule": "fields × stages の全組み合わせを copiesPerCombination 枚ずつ生成",
+        "idFormat": "ws_{field}_{stage}_{index}"
+      }
+    }
+  },
+
+  "setup": {
+    "steps": [
+      "各プレイヤーが得意分野カードを1枚選ぶ（自分の前に置く）",
+      "業務段階カード96枚をシャッフルして山札を作る",
+      "各プレイヤーに業務段階カードを5枚ずつ配る",
+      "残りを山札として中央に置く",
+      "イベントカードをシャッフルして伏せた山札を作る",
+      "手番順を決定してゲーム開始（R-7: 既定はランダム）"
+    ],
+    "startingHandSize": 5,
+    "turnOrder": {
+      "default": "RANDOM",
+      "decision": "R-7: ランダム決定で確定",
+      "direction": "CLOCKWISE"
+    }
+  },
+
+  "hand": {
+    "baseSize": 5,
+    "note": "基準手札は5枚。ターン中に一時的に6枚（引いた直後）になり、プレイ／整理で5枚に戻る。イベントで4枚以下になったら5枚に補充する。",
+    "refillTrigger": "イベント適用後、手札が4枚以下なら5枚まで山札から補充（FR-32）"
+  },
+
+  "turn": {
+    "description": "各ターン、プレイヤーは選択肢A または 選択肢B のいずれかを行う（排他）。",
+    "options": {
+      "A": {
+        "id": "ADVANCE_STAGE",
+        "name": "業務段階を進める",
+        "sequence": [
+          { "step": "DRAW", "from": ["DECK", "DISCARD"], "count": 1, "note": "山札または捨て札の一番上から業務段階カードを1枚引く" },
+          { "step": "PLAY", "what": "WORK_STAGE_CARD", "count": 1, "to": "FIELD", "note": "手札から業務段階カード1枚を場（自分の該当レーン）に出す" },
+          { "step": "CHECK_COMPLETE", "note": "出した段階が完了条件を満たせば完了処理" },
+          { "step": "END_TURN" }
+        ],
+        "handDelta": 0
+      },
+      "B": {
+        "id": "REORGANIZE",
+        "name": "業務調整（カード整理）",
+        "resolvedInterpretation": "R-2",
+        "sequence": [
+          { "step": "DRAW", "from": ["DECK", "DISCARD"], "count": 1, "note": "山札または捨て札から1枚引く（手札は一時的に6枚になる）" },
+          { "step": "DISCARD", "count": ">=2", "note": "手札から2枚以上を捨て札に置く（捨て枚数はプレイヤーが選ぶ）" },
+          { "step": "REFILL_TO_BASE", "target": 5, "from": ["DECK"], "note": "手札が baseSize(5枚) になるように山札から補充する。多く捨てるほど多く引ける" },
+          { "step": "END_TURN" }
+        ],
+        "handDelta": 0,
+        "designIntent": "完了済み業務段階のカード等で手札が偏り、必要な段階のカードを引けずに詰むのを防ぐための救済アクション。引いた後にまとめて捨て→5枚まで補充することで、手札の入れ替え幅を大きくできる。",
+        "example": "手札5枚 → 1枚引いて6枚 → 3枚捨てて3枚 → 5枚まで2枚補充 → 最終5枚（実質 引いた1枚＋補充2枚＝3枚を新規に循環）"
+      }
+    },
+    "constraints": {
+      "mustChooseOnePerTurn": true,
+      "endsWith": "次のプレイヤーへ手番を渡す（時計回り）"
+    }
+  },
+
+  "stageCompletion": {
+    "resolvedInterpretation": "R-1",
+    "rule": "業務段階ごとに、場に出た同一 stage のカード枚数で判定する。",
+    "requiredCards": {
+      "default": 3,
+      "specialty": 2
+    },
+    "specialtyCondition": "完了させる stage のカードが、すべてプレイヤーの得意分野 field と一致している場合のみ specialty(2枚) を適用。分野が混在する場合は default(3枚)。",
+    "onComplete": {
+      "moveTo": "COMPLETED_AREA",
+      "protectedFromEvents": true,
+      "note": "完了した業務段階のカードは以後イベントの影響を受けない（FR-22 / FR-34）。"
+    },
+    "examples": [
+      { "specialty": "road", "stagePlayed": [{"field":"road","stage":"survey"},{"field":"road","stage":"survey"}], "result": "COMPLETE(2枚・得意分野一致)" },
+      { "specialty": "road", "stagePlayed": [{"field":"road","stage":"survey"},{"field":"river","stage":"survey"}], "result": "INCOMPLETE(分野混在→3枚必要)" },
+      { "specialty": "river", "stagePlayed": [{"field":"road","stage":"plan"},{"field":"port","stage":"plan"},{"field":"water","stage":"plan"}], "result": "COMPLETE(3枚・分野不問)" }
+    ]
+  },
+
+  "eventPhase": {
+    "trigger": "全プレイヤーの手番が一巡した直後（最後のプレイヤーのターン終了時）",
+    "resolvedInterpretation": "R-5",
+    "repeats": true,
+    "loopNote": "『全員1巡 → イベント1枚公開・発動 → イベント捨て札へ』を、いずれかのプレイヤーが全4段階完了で勝利するまで繰り返す。",
+    "sequence": [
+      "イベント山札の一番上を1枚公開する（このフェーズの公開枚数は既定1枚。前ターンに『省庁予算UP』が出ていれば pendingExtraEvents に従い増やす）",
+      "手番順に全プレイヤーへ効果を適用する（source・任意/強制は各イベント定義に従う）",
+      "効果適用後、手札4枚以下のプレイヤーを順番に5枚へ補充する",
+      "発動し終えたイベントカードをイベント捨て札(eventDiscardPile)へ置く",
+      "次の一巡へ"
+    ],
+    "eventTargetPolicy": {
+      "resolvedInterpretation": "R-3",
+      "note": "効果の対象領域は各イベントの source で決まる（events.json）。PLAY系=手札(HAND)、DISCARD系=自分の場(FIELD)。",
+      "HAND": "手札を対象。該当カードが無ければスキップ。",
+      "FIELD": "自分の場の『未完了レーン』の業務段階カードを対象。完了済みレーンは保護され対象外。該当カードが無ければスキップ。"
+    },
+    "deckExhaustion": "イベント山札が尽きたら eventDiscardPile をシャッフルして山札に戻す（設定で『尽きたら発生なし』も選択可）。"
+  },
+
+  "eventEffectTypes": {
+    "note": "効果タイプの正は events.json の effectTypes を参照。以下は概要。原作Excel『イベントカード集』全18種(各2枚=36枚)に対応。",
+    "sourceMeaning": { "HAND": "手札", "FIELD": "自分の場の未完了カード（完了済みは保護）" },
+    "enum": [
+      { "type": "PLAY_ONE_OF",            "source": "HAND",  "desc": "指定stagesのカードを手札から1枚プレイ可（任意）→完了判定", "example": "測量士取得/地元説明会/AI画像解析" },
+      { "type": "PLAY_ANY",               "source": "HAND",  "desc": "好きな業務段階カードを手札から1枚プレイ可（任意）",       "example": "技術士取得" },
+      { "type": "DISCARD_ONE_OF",         "source": "FIELD", "desc": "指定stages(必要ならfields一致)を場から1枚捨て（強制）",   "example": "台風接近/設計条件変更/道路陥没/高潮" },
+      { "type": "DISCARD_ALL_OF",         "source": "FIELD", "desc": "指定stagesを場から全て捨て（強制）",                     "example": "巨大地震" },
+      { "type": "PASS_HAND",              "source": "HAND",  "desc": "全員が手札をdirection隣へ同時に渡す",                    "example": "人事異動" },
+      { "type": "EXTRA_EVENTS_NEXT_TURN", "source": "GAME",  "desc": "次のイベントフェーズの公開枚数をcount枚に増やす",           "example": "省庁予算UP" },
+      { "type": "DRAW_LOOK_KEEP",         "source": "DECK",  "desc": "draw枚見てkeep枚を手札へ、残りはrestToへ戻す",            "example": "新入社員覚醒" },
+      { "type": "STEAL_HAND_RANDOM",      "source": "HAND",  "desc": "direction隣の手札から見ずに1枚引いて自分の手札へ",         "example": "共同企業体(JV)" },
+      { "type": "STEAL_FIELD_CARD",       "source": "FIELD", "desc": "direction隣の場(未完了)から1枚選び自分の手札へ",           "example": "人事交流" }
+    ],
+    "targetEnum": ["ALL", "SELF", "OPPONENTS", "GAME"],
+    "directionEnum": ["LEFT", "RIGHT"],
+    "resolution": {
+      "PLAY_ONE_OF": "手札に対象stageのカードがあれば任意で1枚プレイ→完了判定。無ければスキップ",
+      "DISCARD_ONE_OF": "候補=各対象stageのうち『未完了レーン』の場札（fields指定があれば分野も一致）。候補が0→スキップ / 1枚→自動で捨てる / 複数→プレイヤー(CPUはAI)が1枚選んで捨てる。完了レーンは対象外",
+      "DISCARD_ALL_OF": "対象stageの『未完了レーン』の場札を全て捨てる。完了レーンは保護",
+      "PASS_HAND": "全員同時に手札をdirection方向の隣へ移動",
+      "EXTRA_EVENTS_NEXT_TURN": "gameStateに pendingExtraEvents=count を立て、次イベントフェーズの公開枚数に反映（当ターンには発動しない）",
+      "DRAW_LOOK_KEEP": "山札からdraw枚見てkeep枚を手札へ、残りをrestToへ戻す",
+      "STEAL_HAND_RANDOM": "手番順に、direction隣の手札から見ずにcount枚引いて自分の手札へ",
+      "STEAL_FIELD_CARD": "手番順に、direction隣の『未完了レーン』の場札からcount枚選び自分の手札へ。完了レーンは選べない"
+    },
+    "discardResolutionPseudocode": [
+      "// DISCARD_ONE_OF の対象決定と実行（全プレイヤーに手番順で適用）",
+      "candidates = []",
+      "for stage in effect.stages:",
+      "  if player.isStageCompleted(stage): continue        // 完了レーンは保護",
+      "  for card in player.field[stage]:                    // 未完了レーンの場札",
+      "    if effect.fields && card.field not in effect.fields: continue",
+      "    candidates.push(card)",
+      "if candidates.length == 0: return                     // 捨てるものなし→スキップ",
+      "if candidates.length == 1: discardFromField(candidates[0])   // 自動",
+      "else: discardFromField(player.chooseOne(candidates))         // 選択(人間UI / CPU AI)",
+      "// 例) 台風接近(stages=[調査,維持管理]): 調査完了・維持管理未完了なら候補=維持管理の場札のみ→自動で1枚。",
+      "//     両方未完了なら候補=両レーンの場札→どちらか選択。両方完了なら候補なし→スキップ。"
+    ]
+  },
+
+  "winCondition": {
+    "decision": "R-6: 確定",
+    "rule": "全4業務段階（調査・計画・設計・維持管理）を完了したプレイヤーが出た瞬間に即ゲーム終了",
+    "winner": "全段階完了を達成したプレイヤー（先着1名・単独勝利）",
+    "title": "建コンマスター",
+    "checkTiming": "業務段階完了処理の直後（イベントフェーズより優先し、イベントを挟まず終了）。手番制のため同時完了は発生しない。"
+  },
+
+  "deck": {
+    "workStageDeck": {
+      "size": 96,
+      "reshuffleDiscardWhenEmpty": true,
+      "note": "山札が尽きたら捨て札をシャッフルして新山札にする（FR-14）。"
+    },
+    "eventDeck": {
+      "source": "events.json",
+      "size": 36,
+      "kinds": 18,
+      "copiesPerKind": 2,
+      "hasDiscardPile": true,
+      "reshuffleWhenEmpty": true,
+      "note": "events.json の copies>0 のカードを copies 枚ずつ入れる。合計36枚（18種×2枚）。発動後は eventDiscardPile へ。山札が尽きたら eventDiscardPile をシャッフルして山札に戻す。"
+    }
+  },
+
+  "tuning": {
+    "note": "バランス調整用の集約パラメータ。ロジックはこの値を参照する。",
+    "startingHandSize": 5,
+    "stageComplete_default": 3,
+    "stageComplete_specialty": 2,
+    "copiesPerCombination": 6,
+    "reorganizeMinDiscard": 2,
+    "reorganizeRefillToBase": 5
+  },
+
+  "decisions": {
+    "status": "ALL_RESOLVED",
+    "R-1": "【確定】同段階かつ全て得意分野一致なら2枚で完了、それ以外は3枚。",
+    "R-2": "【確定】選択肢B＝①1枚引く→②2枚以上捨てる→③5枚まで補充。手札は最終5枚維持。多く捨てるほど多く引ける（詰み防止の救済）。",
+    "R-3": "【確定】効果対象は各イベントの source で決定（events.json）。PLAY系=手札、DISCARD系=自分の場の未完了カード。完了済み段階は保護。該当無しはスキップ。",
+    "R-4": "【確定】得意分野カードは山札に含めない（プレイヤー識別用の別枠）。",
+    "R-5": "【確定】イベントは全員1巡の最後（最後のプレイヤーのターン終了時）に1枚公開・発動。発動後はイベント捨て札へ。勝者が出るまで繰り返す。",
+    "R-6": "【確定】全4段階完了で即ゲーム終了。手番制のため先着単独勝利（同時完了は発生しない）。",
+    "R-7": "【確定】手番順はランダム決定。"
+  }
+}
