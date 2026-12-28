@@ -32,7 +32,7 @@ export class Sky {
     const it = num(5) * (1 - .82 * storm) * THREE.MathUtils.smoothstep(d.y, .02, .16); this.sun.color.copy(sc); this.sun.intensity = it; u.uSunC.value.copy(sc).multiplyScalar(Math.min(1.6, num(5) * .55) * (1 - storm));
     this.hemi.intensity = .16 + num(6) * .32; this.hemi.color.copy(u.uZen.value).lerp(u.uHor.value, .5); this.hemi.groundColor.set('#6f7654').multiplyScalar(.3 + num(6) * .6);
     const f = this.scene.fog.color.copy(u.uHor.value).lerp(u.uZen.value, .18); f.lerp(C('#2b3238').multiplyScalar(1 - .6 * u.uStars.value), storm * .85); this.scene.fog.density = .00036 + storm * .0011;
-    this.amb = num(6) * (1 - .45 * storm); this.scene.environmentIntensity = .3 + .95 * this.amb; G.uNight.value = Math.min(1, night + storm * .45); this.night = night;
+    this.amb = num(6) * (1 - .45 * storm); this.scene.environmentIntensity = .3 + .95 * this.amb; G.uNight.value = Math.min(1, night + storm * .45); this.night = night; { const d = (1 - Math.min(1, night * 1.6)) * (1 - storm * .6); G.uAmb.value.set(1 + .42 * d, 1 + .16 * d, 1 - .10 * d); }
     const key = Math.round(hour * 3) + storm.toFixed(1); if (force || key !== this.last) { this.last = key; this.gm.color.set('#5f6a4c').multiplyScalar(.12 + num(6) * .75); const o = this.env; this.env = this.pm.fromScene(this.envScene, 0, .1, 100); this.scene.environment = this.env.texture; o?.dispose(); }
     this.hour = hour; this.storm = storm;
   }

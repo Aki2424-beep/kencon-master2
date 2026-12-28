@@ -54,6 +54,7 @@ class B:
             if not notop: s.poly([(-a,h,b),(a,h,b),(a,h,-b),(-a,h,-b)],tl,tc)
             if bottom: s.poly([(-a,0,-b),(a,0,-b),(a,0,b),(-a,0,b)],tl,tc)
     def cyl(s,x,y,z,r0,r1,h,seg=16,layer=0,col='ffffff',cap=True,topcol=None,smooth=True,bottom=False,uvw=None):
+        if seg>=10 and smooth and max(r0,r1)>=1: seg=max(seg,min(56,int(16*max(r0,r1)**.5)//4*4))   # 大きな円柱ほど細かく割る
         W,H=TILE[layer]; a=np.arange(seg+1)/seg*2*math.pi
         with s.at(x,y,z):
             sl=(r0-r1)/max(h,1e-6)

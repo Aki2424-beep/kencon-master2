@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export const G = {               // 街全体で共有するユニフォーム
   uAlb: { value: null }, uNrm: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uLit: { value: .5 }, uWet: { value: 0 }, uWind: { value: 1 },
   uScan: { value: new THREE.Vector4(0, 0, -1, 0) }, uScanCol: { value: new THREE.Color('#35e0ff') }, uBlue: { value: new THREE.Vector4(0, 0, 0, 0) }, uXray: { value: 0 },
-  uGround: { value: null }, uUrban: { value: 0 }, uFlood: { value: -9 }, uFloodC: { value: new THREE.Vector4(0, 0, 1, 0) }, uQuake: { value: 0 }
+  uGround: { value: null }, uUrban: { value: 0 }, uFlood: { value: -9 }, uAmb: { value: new THREE.Vector3(1, 1, 1) }, uFloodC: { value: new THREE.Vector4(0, 0, 1, 0) }, uQuake: { value: 0 }
 };
 const HEAD_V = `
 attribute vec4 aCol; attribute vec2 aUv; attribute vec2 aAux;
@@ -24,7 +24,7 @@ if(aAux.y>2.5&&aAux.y<3.5){ float k=max(0.,position.y-1.)*.035*uWind; transforme
 if(uQuake>0.){ float k=max(0.,position.y)*uQuake*.02; transformed.x+=k*sin(uTime*17.+w0.x*.03); transformed.z+=k*cos(uTime*14.+w0.z*.03); }
 vW=w0.xyz;`;
 const HEAD_F = `
-uniform sampler2DArray uAlb,uNrm; uniform float uTime,uNight,uLit,uWet,uXray,uUrban,uFlood; uniform vec4 uScan,uBlue,uFloodC; uniform vec3 uScanCol; uniform vec3 uBuild; uniform vec3 uTintM;
+uniform sampler2DArray uAlb,uNrm; uniform float uTime,uNight,uLit,uWet,uXray,uUrban,uFlood; uniform vec4 uScan,uBlue,uFloodC; uniform vec3 uScanCol; uniform vec3 uBuild,uTintM,uAmb;
 #ifdef TERRAIN
 uniform sampler2D uGround;
 #endif
@@ -61,7 +61,7 @@ export function uber(o = {}) {
       #ifdef TERRAIN
        vec2 gu=vec2((vW.x+620.)/1240.,(vW.z+760.)/1240.); float inb=step(0.,gu.x)*step(gu.x,1.)*step(0.,gu.y)*step(gu.y,1.);
        vec3 gc=mix(lin(vC.rgb),texture(uGround,gu).rgb,inb*smoothstep(0.,.03,min(min(gu.x,1.-gu.x),min(gu.y,1.-gu.y))));
-       vec3 tx2=texture(uAlb,vec3(vU*5.3,11.)).rgb; gc*=mix(vec3(1.),tx2*1.35,.7);
+       vec3 tx2=texture(uAlb,vec3(vU*2.6,11.)).rgb,tx3=texture(uAlb,vec3(vU*.43+.37,11.)).rgb; gc*=mix(vec3(1.),tx2*1.4,.62)*mix(vec3(1.),tx3*1.4,.38);
        float cy=(1.-smoothstep(.12,.45,abs(vW.y-4.)))*smoothstep(.985,.999,wn.y); float d=length((vW.xz-vec2(70.,-35.))*vec2(1.,1.15)); float ub=cy*(1.-smoothstep(uUrban-60.,uUrban,d+30.*(texture(uAlb,vec3(vU*.13,15.)).r-.8)*4.));
        gc=mix(gc,lin(vec3(.60,.66,.47))*tx2*1.15,ub*.85); diffuseColor.rgb=gc; gMask=0.;
       #else
@@ -75,7 +75,7 @@ export function uber(o = {}) {
         vec3 q1p=cross(q1,N),q0p=cross(N,q0); vec3 T=q1p*s0.x+q0p*s1.x,Bt=q1p*s0.y+q0p*s1.y; float dt=max(dot(T,T),dot(Bt,Bt)); float sc=dt==0.?0.:inversesqrt(dt);
         float fd=1.-smoothstep(150.,900.,length(vViewPosition)); normal=normalize(T*(t2.x*sc*fd)+Bt*(t2.y*sc*fd)+N*sqrt(max(.05,1.-dot(t2,t2)))); }`)
       .replace('#include <aomap_fragment>', `
-      { float ao=mix(.22,1.,vC.a); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao; reflectedLight.directDiffuse*=mix(.72,1.,vC.a); }`)
+      { float ao=mix(.22,1.,vC.a); reflectedLight.indirectDiffuse*=ao*uAmb; reflectedLight.indirectSpecular*=ao*mix(vec3(1.),uAmb,roughnessFactor); reflectedLight.directDiffuse*=mix(.72,1.,vC.a); }`)
       .replace('#include <emissivemap_fragment>', `
       gFx=vec3(0.);
       if(gMask>.3&&vLayer>5.5&&vLayer<10.5){ vec2 cn=vLayer<6.5?vec2(4.):vLayer<7.5?vec2(8.,4.):vLayer<8.5?vec2(4.):vLayer<9.5?vec2(4.,1.):vec2(4.,2.); vec2 cl=floor(vU*cn); float h=h21(cl+vSeed*37.7+vec2(vLayer,floor(vW.x*.02+vW.z*.02))),h2=h21(cl*1.7+vSeed*11.+3.);
@@ -122,5 +122,5 @@ export function geometry(man, bin, name) {
 export function textureArray(img, size, srgb) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size * 4; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, size * 4, size * 4);
   const out = new Uint8Array(size * size * 4 * 16); for (let i = 0; i < 16; i++) { const d = x.getImageData((i % 4) * size, (i >> 2) * size, size, size).data, w = size * 4; for (let y = 0; y < size; y++) out.set(d.subarray(y * w, y * w + w), (i * size + size - 1 - y) * w); }
-  const t = new THREE.DataArrayTexture(out, size, size, 16); t.format = THREE.RGBAFormat; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new THREE.DataArrayTexture(out, size, size, 16); t.format = THREE.RGBAFormat; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }

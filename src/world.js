@@ -44,7 +44,7 @@ export class World {
     this.traffic = new Traffic(this); this.fx = new Effects(this);
     // --- カメラ ---
     const v = VIEWS.home; this.view = { c: V3(...v.c), d: v.d, el: v.el, az: v.az }; this.goal = { c: V3(...v.c), d: v.d, el: v.el, az: v.az }; this.shake = 0; this.idle = 0; this.auto = false; this.stiff = 2.2; this.inset = { t: 0, b: 0, l: 0, r: 0 }; this.controls(); this.follow = null;
-    const lt = this.sky.sun; lt.castShadow = true; lt.shadow.mapSize.setScalar(q === 'high' ? 4096 : q === 'mid' ? 2048 : 1024); lt.shadow.bias = -.0004; lt.shadow.normalBias = .9; lt.shadow.camera.near = 50; lt.shadow.camera.far = 2200; 
+    const lt = this.sky.sun; lt.castShadow = true; lt.shadow.mapSize.setScalar(q === 'high' ? 4096 : q === 'mid' ? 3072 : 1536); lt.shadow.intensity = .8; lt.shadow.radius = 1.6; lt.shadow.bias = -.0004; lt.shadow.normalBias = .9; lt.shadow.camera.near = 50; lt.shadow.camera.far = 2200; 
     this.hour = 8.5; this.hourGoal = 8.5; this.storm = 0; this.stormGoal = 0; this.levels = [0, 0, 0, 0]; this.density = 0; this.clear = 0; this.clearGoal = 0; this.flood = 0; this.floodGoal = 0; this.waveGoal = 0; this.lakeK = 0; this.sky.set(this.hour, 0, true); this.resize(); this.applySlots(0, true); 
     this.clock = performance.now(); this.running = true; this.frames = 0; this.slow = 0; new ResizeObserver(() => this.resize()).observe(el);
   }
@@ -96,7 +96,13 @@ export class World {
   zoom(k) { this.goal.d = Math.min(1100, Math.max(38, this.goal.d * k)); }
   pan(dx, dy) { const g = this.goal, k = g.d / this.h * 1.1, a = g.az; g.c.x -= (dx * Math.cos(a) + dy * Math.sin(a)) * k; g.c.z -= (-dx * Math.sin(a) + dy * Math.cos(a)) * k; g.c.x = Math.min(420, Math.max(-420, g.c.x)); g.c.z = Math.min(360, Math.max(-640, g.c.z)); }
   project(x, y, z) { const p = V3(x, y, z).project(this.cam); return { x: (p.x * .5 + .5) * this.w, y: (-p.y * .5 + .5) * this.h, ok: p.z < 1 && p.z > -1 }; }
-  resize() { const w = this.w = Math.max(2, this.el.clientWidth), h = this.h = Math.max(2, this.el.clientHeight); const max = this.q === 'high' ? 1.75 : this.q === 'mid' ? 1.35 : 1; this.pr = Math.min(devicePixelRatio || 1, max) * (this.scale || 1); this.r.setPixelRatio(1); const W = Math.round(w * this.pr), H = Math.round(h * this.pr); this.r.setSize(W, H, false); Object.assign(this.r.domElement.style, { width: '100%', height: '100%', display: 'block' }); this.post.samples = this.q === 'low' ? 0 : 4; this.post.size(W, H); this.refl?.setSize(W >> 1, H >> 1); this.dirty = true; }
+  /** 街は q に応じた細かさで描き、仕上げで画面本来の解像度（最大3倍）に拡大する */
+  resize() {
+    const w = this.w = Math.max(2, this.el.clientWidth), h = this.h = Math.max(2, this.el.clientHeight), dpr = Math.min(devicePixelRatio || 1, 3), q = this.q, fit = (r, mp) => Math.min(r, Math.sqrt(mp * 1e6 / (w * h)));
+    const out = fit(Math.max(1, dpr), 6), max = q === 'high' ? fit(2.5, 4.6) : q === 'mid' ? fit(2.25, 2.4) : fit(1.5, 1); this.pr = Math.min(out, max) * (this.scale || 1);
+    this.r.setPixelRatio(1); const cw = Math.round(w * out), ch = Math.round(h * out); if (this.r.domElement.width !== cw || this.r.domElement.height !== ch) this.r.setSize(cw, ch, false); Object.assign(this.r.domElement.style, { width: '100%', height: '100%', display: 'block' });
+    const W = Math.round(w * this.pr), H = Math.round(h * this.pr); this.post.samples = q === 'low' ? 2 : 4; this.post.size(W, H); this.refl?.setSize(W >> 1, H >> 1); this.dirty = true;
+  }
   setInset(o) { Object.assign(this.inset, o); }
   camera(dt) {
     const v = this.view, g = this.goal, k = 1 - Math.exp(-this.stiff * dt); if (this.auto) g.az += dt * .022; this.insS ||= { ...this.inset }; for (const i in this.inset) this.insS[i] += (this.inset[i] - this.insS[i]) * (1 - Math.exp(-4 * dt)); const ins = this.insS;
@@ -127,8 +133,13 @@ export class World {
     if (this.trol.visible) { [228, 262, 308].forEach((x, i) => { m.makeTranslation(x, 38, 203 + 24 * Math.sin(T * .22 + i * 2.1)); this.trol.setMatrixAt(i, m); }); this.trol.instanceMatrix.needsUpdate = true; }
     this.traffic.step(dt, T); this.fx.step(dt, T); this.camera(dt); this.shadowFit();
   }
-  draw() { this.r.info.reset(); const xr = G.uXray.value > .02; this.water.visible = true; const slowSh = this.q === 'low' && this.frames % 3; this.r.shadowMap.autoUpdate = !slowSh; if (this.refl && !xr && this.q === 'high') this.reflect(); else this.wu.uRefOn.value = 0; if (this.refl && this.q === 'high' && !xr) this.r.shadowMap.needsUpdate = true; this.post.render(this.scene, this.cam); this.frames++; }
+  draw() { this.r.info.reset(); const xr = G.uXray.value > .02; this.water.visible = true; const slowSh = this.frames % (this.q === 'low' || this.lite ? 3 : this.q === 'mid' ? 2 : 1); /* 影の描き直しは数コマに1回 */ this.r.shadowMap.autoUpdate = !slowSh; if (this.refl && !xr && this.q === 'high') this.reflect(); else this.wu.uRefOn.value = 0; if (this.refl && this.q === 'high' && !xr) this.r.shadowMap.needsUpdate = true; this.post.render(this.scene, this.cam); this.frames++; }
   start() { const f = () => { if (this.dead) return; this.raf = requestAnimationFrame(f); const n = performance.now(), dt = (n - this.clock) / 1000; if (this.q === 'low' && dt < 1 / 40) return; this.clock = n; if (!this.running || document.hidden) return; this.step(dt); this.draw(); this.onframe?.(dt); this.adapt(dt); }; f(); }
-  /** 重い端末では解像度→画質の順に自動で下げる */
-  adapt(dt) { if (this.noAdapt || this.frames < 40) return; this.avg = (this.avg ?? dt) * .96 + dt * .04; if (this.time - (this.lastA || 0) < 4) return; if (this.avg > 1 / 27) { this.lastA = this.time; this.avg = 1 / 40; this.scale = (this.scale || 1) * .8; if (this.scale < .55) { this.scale = .6; if (this.q === 'high') this.q = 'mid'; else { this.post.bloom = this.q !== 'low'; this.q = 'low'; } } this.resize(); } }
+  /** 重いときだけ解像度を少しずつ下げ、余裕が戻れば上げ直す（読み込みなどの一瞬の停止は数えない） */
+  adapt(dt) {
+    if (this.noAdapt || this.frames < 60 || dt > .2) return; this.avg = (this.avg ?? 1 / 50) * .97 + dt * .03; const n = performance.now() / 1000, since = n - (this.lastA ??= n), s = this.scale || 1;
+    const go = k => { this.lastA = n; this.avg = 1 / 40; this.scale = k; this.resize(); };
+    if (this.avg > 1 / 26 && since > 3) { if (this.raised && since < 12) this.ceil = s * .98; this.raised = false; if (s > .62) go(Math.max(.6, s * .87)); else if (!this.lite) { this.lite = true; this.lastA = n; this.avg = 1 / 40; } }
+    else if (this.avg < 1 / 46 && since > 6 && s < 1) { const k = Math.min(1, s * 1.12); if (k <= (this.ceil ?? 1)) { go(k); this.raised = true; } }
+  }
 }

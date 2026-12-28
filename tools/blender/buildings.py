@@ -107,11 +107,11 @@ def tower_a(b):   # 逓減する高層ビル
     [bush(b,-11+i*3.2,12.2,1.2,i) for i in range(8)]
 @asset
 def tower_b(b):   # 楕円柱のガラスタワー
-    pad(b,27,27,PAVE,'cac7bf'); n=20; a=[i/n*2*math.pi for i in range(n+1)]; W,H=TILE[GLASS]; f=lambda t,s:(11.5*s*math.sin(t),8.5*s*math.cos(t)); ys=[.1,4,38,72]; ss=[1,1,1.04,.93]
+    pad(b,27,27,PAVE,'cac7bf'); n=60; a=[i/n*2*math.pi for i in range(n+1)]; W,H=TILE[GLASS]; f=lambda t,s:(11.5*s*math.sin(t),8.5*s*math.cos(t)); ys=[.1,4,38,72]; ss=[1,1,1.04,.93]
     for (y0,y1,s0,s1) in zip(ys,ys[1:],ss,ss[1:]):
         for i in range(n):
             p=[f(a[i],s0),f(a[i+1],s0),f(a[i+1],s1),f(a[i],s1)]; nn=[(math.sin(t)/11.5*10,0,math.cos(t)/8.5*10) for t in(a[i],a[i+1],a[i+1],a[i])]
-            b.poly([(p[0][0],y0,p[0][1]),(p[1][0],y0,p[1][1]),(p[2][0],y1,p[2][1]),(p[3][0],y1,p[3][1])],GLASS,'e3eef3',uv=[(i*.25,y0/H),(i*.25+.25,y0/H),(i*.25+.25,y1/H),(i*.25,y1/H)],nor=nn)
+            b.poly([(p[0][0],y0,p[0][1]),(p[1][0],y0,p[1][1]),(p[2][0],y1,p[2][1]),(p[3][0],y1,p[3][1])],GLASS,'e3eef3',uv=[(i*5/n,y0/H),((i+1)*5/n,y0/H),((i+1)*5/n,y1/H),(i*5/n,y1/H)],nor=nn)
     b.poly([(f(t,.93)[0],72,f(t,.93)[1]) for t in a[:-1]],CONC,'dfe2e2'); b.cyl(0,72,0,4.5,4.2,5,16,CORR,'d5dbde'); b.box(0,.1,9.4,12,.5,6,PAVE,'e6e2d8'); b.box(0,4,10.5,11,.35,5,0,'ffffff')
     with b.k(LED): b.box(0,77,0,.6,.6,.6,0,'ff4438')
     [b.blob(x,1.8,z,1.5,1.6,1.5,'6f9f51',i,sub=0) for i,(x,z) in enumerate([(-11,10),(11,10),(-11,-10),(11,-10)])]
@@ -197,19 +197,19 @@ def conifer(b):
             for k in range(n):
                 f=.8+.4*R.random(); r0=r*(.84+.3*(k%2)); r1=r*(.84+.3*((k+1)%2)); p=[(r0*math.sin(a[k]),y,r0*math.cos(a[k])),(r1*math.sin(a[k+1]),y,r1*math.cos(a[k+1])),(0,y+h,0)]; no=[(math.sin(a[k]),.55,math.cos(a[k])),(math.sin(a[k+1]),.55,math.cos(a[k+1])),(0,1,0)]
                 b.poly(p,GRASS,np.array([rgb('365f3a')*.8,rgb('365f3a')*.8,rgb('5b8a4c')])*(.92+.16*R.random()),nor=no); b.poly([p[1],p[0],(0,y+.7,0)],GRASS,'25422a')
-def _broad(b,col,seed,k=1.,t='6d5340',blobs=5,sub=1):
-    R=np.random.default_rng(seed); b.cyl(0,-.5,0,.36*k,.22*k,3.2*k,5,0,t)
+def _broad(b,col,seed,k=1.,t='6d5340',blobs=7,sub=2):
+    R=np.random.default_rng(seed); b.cyl(0,-.5,0,.36*k,.22*k,3.2*k,7,0,t)
     with b.k(LEAF):
-        b.blob(0,4.9*k,0,2.6*k,2.3*k,2.6*k,col,seed,sub=sub,rough=.2)
-        for i in range(blobs-1): a=i/(blobs-1)*6.283+R.random(); b.blob(1.75*k*math.cos(a),(3.7+R.random()*1.5)*k,1.75*k*math.sin(a),(1.5+.5*R.random())*k,(1.3+.4*R.random())*k,(1.5+.5*R.random())*k,rgb(col)*(.9+.2*R.random()),seed+i+1,sub=0,rough=.25)
+        b.blob(0,4.9*k,0,2.45*k,2.25*k,2.45*k,col,seed,sub=sub,rough=.13)
+        for i in range(blobs-1): a=i/(blobs-1)*6.283+R.random(); b.blob(1.75*k*math.cos(a),(3.7+R.random()*1.5)*k,1.75*k*math.sin(a),(1.5+.5*R.random())*k,(1.3+.4*R.random())*k,(1.5+.5*R.random())*k,rgb(col)*(.9+.2*R.random()),seed+i+1,sub=1,rough=.13)
 @asset
 def broad_a(b): _broad(b,'5f8f45',3)
 @asset
 def broad_b(b): _broad(b,'7a9f4a',9,1.05)
 @asset
-def street(b): _broad(b,'6ca04c',14,.8,blobs=4)
+def street(b): _broad(b,'6ca04c',14,.8,blobs=6)
 @asset
-def cherry(b): _broad(b,'f4b9cb',21,.9,'5b4540',blobs=6)
+def cherry(b): _broad(b,'f4b9cb',21,.9,'5b4540',blobs=8)
 # ---- 乗り物 ----
 def wheels(b,xs,zs,r=.34,w=.24):
     for x in xs:

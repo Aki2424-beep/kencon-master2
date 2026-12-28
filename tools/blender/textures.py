@@ -1,7 +1,7 @@
 """建コンマスター2: 素材アトラス生成（Blender Cycles + numpy）
 4x4 レイヤー。albedo.png(RGB) と normal.png(nx, ny, 窓マスク) を出力する。
 建物の外壁・屋根瓦は Blender で実際にモデリングした部材を正投影レンダリングして焼き込む。"""
-import bpy, numpy as np, math, random, os, sys, time
+import numpy as np, math, random, os, sys, time
 from PIL import Image
 OUT=sys.argv[-1]; os.makedirs(OUT,exist_ok=True)
 S=512
@@ -46,9 +46,9 @@ drip=noise(1.5,2,200,9,ax=.25,ay=6)
 g=g-.22*j-.25*hole-.13*np.clip(drip-.55,0,1)*2
 L[1]=pack(mix((.95,.94,.90),(.78,.79,.78),n3)*g[...,None]*1.08,n2*.25-j*.8-hole,3)
 # 2 アスファルト
-sp=noise(.05,90,256,4); crack=np.exp(-np.abs(noise(1.3,3,60,12)-.5)*160)*.0
-g=.62+.42*(sp-.5)+.18*(n1-.5)-crack
-L[2]=pack(np.repeat(g[...,None],3,2)*np.array([.98,.99,1.02]),sp,3.2)
+sp=noise(.05,40,256,4); ag=noise(.3,60,256,41); st=np.clip((ag-.62)*6,0,1)   # 骨材の粒。大きなムラは入れない
+g=.66+.20*(sp-.5)+.05*(n1-.5)+.16*st
+L[2]=pack(np.repeat(g[...,None],3,2)*np.array([1.0,1.0,.99]),sp*.7+st*.5,1.8)
 # 3 インターロッキング舗装
 bx=(xx*8+(np.floor(yy*16)%2)*.5); fx=bx%1; fy=(yy*16)%1
 gr=np.minimum(np.minimum(fx,1-fx)*2,np.minimum(fy,1-fy)); joint=np.clip(1-gr*11,0,1)
@@ -60,8 +60,8 @@ w=np.clip(np.sin(xx*2*np.pi*16)*1.9,-1,1)*.5+.5
 g=.80+.17*w+.06*(n1-.5)-.10*np.clip(drip-.5,0,1)
 L[5]=pack(np.repeat(g[...,None],3,2),w,6)
 # 11 草地・畑・樹葉
-gn=noise(.7,8,256,5);
-L[11]=pack(mix((.72,.80,.62),(1.05,1.05,.95),gn*.75+n1*.25),gn,7)
+gn=noise(.55,14,256,5); gb=noise(.35,40,256,51,ax=1.8,ay=.6)
+L[11]=pack(mix((.70,.78,.60),(1.06,1.07,.96),np.clip(gn*.55+gb*.45,0,1)),gn*.5+gb*.5,4)
 # 12 石積み護岸
 d1,d2,idx=voronoi(9,9,.55); e=np.clip((d2-d1)*3.2,0,1); rv=(np.sin(idx*78.233)*43758.5)%1
 g=(.62+.38*rv)*(.35+.65*e)*(.86+.28*n3)
@@ -77,7 +77,13 @@ L[14]=pack(mix(mix((.05,.10,.24),(.24,.32,.46),gl*.6),(.82,.84,.86),fr),fr,3,(1-
 # 15 土・砂
 L[15]=pack(mix((.80,.76,.70),(1.04,1.02,1.0),n3*.6+n2*.4),n3*.7+n2*.5,4)
 
+if 'np' in sys.argv:   # 地面・舗装などの計算だけで作る面を差し替える（Blender の焼き込みはそのまま）
+    A=np.array(Image.open(f'{OUT}/albedo.png').convert('RGB'));N=np.array(Image.open(f'{OUT}/normal.png').convert('RGB'))
+    for i in L:
+        r,c=divmod(i,4); A[r*S:r*S+S,c*S:c*S+S]=(L[i][0]*255+.5).astype(np.uint8); N[r*S:r*S+S,c*S:c*S+S]=(L[i][1]*255+.5).astype(np.uint8)
+    Image.fromarray(A).save(f'{OUT}/albedo.png'); Image.fromarray(N).save(f'{OUT}/normal.png'); print('np layers',sorted(L)); sys.exit()
 # ---------- Blender 側：外壁・瓦を実モデルから焼き込み ----------
+import bpy
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=24; sc.cycles.use_denoising=False
 sc.render.film_transparent=False; sc.view_settings.view_transform='Raw'
